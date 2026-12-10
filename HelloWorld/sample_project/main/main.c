@@ -5,6 +5,7 @@
 #include "driver/gpio.h"
 #include "hal/gpio_types.h"
 #include "esp_attr.h"
+#include "driver/ledc.h"
 
 static volatile int button_pressed = 0;
 
@@ -12,8 +13,28 @@ static void IRAM_ATTR button_isr(void *args){
     button_pressed = 1;
 }
 
+ledc_timer_config_t timer = {
+    .speed_mode         = LEDC_LOW_SPEED_MODE,
+    .timer_num          = LEDC_TIMER_0,
+    .duty_resolution    = LEDC_TIMER_13_BIT,
+    .freq_hz            = 5000,
+    .clk_cfg            = LEDC_AUTO_CLK,
+};
+
+ledc_channel_config_t channel = {
+    .speed_mode         = LEDC_LOW_SPEED_MODE,
+    .channel            = LEDC_CHANNEL_0,
+    .timer_sel          = LEDC_TIMER_0,
+    .gpio_num           = 8,
+    .duty    = 0,
+    .hpoint             = 0
+};
+
 void app_main(void)
 {
+    ESP_ERROR_CHECK(ledc_timer_config(&timer));
+    ESP_ERROR_CHECK(ledc_channel_config(&channel));
+
     // ___________ BLINKING LED ________________ //
     // gpio_reset_pin(10);
     // gpio_set_direction(10, GPIO_MODE_OUTPUT);
@@ -69,29 +90,53 @@ void app_main(void)
 
     // ___________ TOGGLE LIGHT WITH INTERRUPT _________________ //
 
-    gpio_reset_pin(5);
+    // gpio_reset_pin(5);
 
-    gpio_set_direction(5, GPIO_MODE_INPUT);
-    gpio_set_direction(8, GPIO_MODE_OUTPUT);
-    gpio_set_pull_mode(5, GPIO_PULLUP_ONLY);
+    // gpio_set_direction(5, GPIO_MODE_INPUT);
+    // gpio_set_direction(8, GPIO_MODE_OUTPUT);
+    // gpio_set_pull_mode(5, GPIO_PULLUP_ONLY);
 
-    gpio_set_intr_type(5, GPIO_INTR_NEGEDGE);
+    // gpio_set_intr_type(5, GPIO_INTR_NEGEDGE);
 
-    gpio_install_isr_service(0);
-    gpio_isr_handler_add(5, button_isr, NULL);
+    // gpio_install_isr_service(0);
+    // gpio_isr_handler_add(5, button_isr, NULL);
 
-    int is_on = 0;
+    // int is_on = 0;
+
+    // while(1){
+
+    //     if(button_pressed){
+    //         vTaskDelay(pdMS_TO_TICKS(200));
+    //         button_pressed = 0;
+    //         is_on = !is_on;
+    //         gpio_set_level(8, is_on);
+    //     }
+
+    //     vTaskDelay(pdMS_TO_TICKS(100));
+    // }
+
+    // _____________ BREATHING LED ________________ //
+    // duty ranges from 0 - 8191
+
+    int duty = 0;
+    int increasing = 1;
 
     while(1){
-
-        // if the previous read was 1, but the current read is 0, the button was pressed
-        if(button_pressed){
-            vTaskDelay(pdMS_TO_TICKS(200));
-            button_pressed = 0;
-            is_on = !is_on;
-            gpio_set_level(8, is_on);
+        if(duty > 8191 && increasing){
+            increasing = 0;
+            duty = 8191;
+        }
+        else if(duty < 0 && !increasing){
+            increasing = 1;
+            duty = 0;
         }
 
-        vTaskDelay(pdMS_TO_TICKS(100));
+
+        ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, duty);
+        ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+
+        duty = (increasing) ? duty + 10 : duty - 10;
+
+        vTaskDelay(pdMS_TO_TICKS(10));
     }
 }
