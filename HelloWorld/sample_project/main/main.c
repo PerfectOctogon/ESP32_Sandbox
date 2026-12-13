@@ -6,6 +6,7 @@
 #include "hal/gpio_types.h"
 #include "esp_attr.h"
 #include "driver/ledc.h"
+#include "esp_adc/adc_oneshot.h"
 
 static volatile int button_pressed = 0;
 
@@ -26,14 +27,28 @@ ledc_channel_config_t channel = {
     .channel            = LEDC_CHANNEL_0,
     .timer_sel          = LEDC_TIMER_0,
     .gpio_num           = 8,
-    .duty    = 0,
+    .duty               = 0,
     .hpoint             = 0
+};
+
+adc_oneshot_unit_handle_t adc;
+
+adc_oneshot_unit_init_cfg_t unit_cfg = {
+    .unit_id            = ADC_UNIT_1
+};
+
+adc_oneshot_chan_cfg_t chan_cfg = {
+    .atten              = ADC_ATTEN_DB_12,
+    .bitwidth           = ADC_BITWIDTH_DEFAULT
 };
 
 void app_main(void)
 {
     ESP_ERROR_CHECK(ledc_timer_config(&timer));
     ESP_ERROR_CHECK(ledc_channel_config(&channel));
+
+    ESP_ERROR_CHECK(adc_oneshot_new_unit(&unit_cfg, &adc));
+    ESP_ERROR_CHECK(adc_oneshot_config_channel(adc, ADC_CHANNEL_5, &chan_cfg));
 
     // ___________ BLINKING LED ________________ //
     // gpio_reset_pin(10);
@@ -118,25 +133,39 @@ void app_main(void)
     // _____________ BREATHING LED ________________ //
     // duty ranges from 0 - 8191
 
-    int duty = 0;
-    int increasing = 1;
+    // int duty = 0;
+    // int increasing = 1;
+
+    // while(1){
+    //     if(duty > 8191 && increasing){
+    //         increasing = 0;
+    //         duty = 8191;
+    //     }
+    //     else if(duty < 0 && !increasing){
+    //         increasing = 1;
+    //         duty = 0;
+    //     }
+
+
+    //     ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, duty);
+    //     ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+
+    //     duty = (increasing) ? duty + 10 : duty - 10;
+
+    //     vTaskDelay(pdMS_TO_TICKS(10));
+    // }
+
+    // _____________ READING POTENTIOMETER ________________ //
 
     while(1){
-        if(duty > 8191 && increasing){
-            increasing = 0;
-            duty = 8191;
-        }
-        else if(duty < 0 && !increasing){
-            increasing = 1;
-            duty = 0;
-        }
+        int raw;
+        ESP_ERROR_CHECK(adc_oneshot_read(adc, ADC_CHANNEL_5, &raw));
 
+        int duty = (raw * 8191) / 3300;
 
         ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, duty);
         ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
-
-        duty = (increasing) ? duty + 10 : duty - 10;
-
-        vTaskDelay(pdMS_TO_TICKS(10));
+        
+        vTaskDelay(pdMS_TO_TICKS(200));
     }
 }
