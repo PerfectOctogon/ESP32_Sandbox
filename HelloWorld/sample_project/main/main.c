@@ -7,6 +7,7 @@
 #include "esp_attr.h"
 #include "driver/ledc.h"
 #include "esp_adc/adc_oneshot.h"
+#include "driver/uart.h"
 
 static volatile int button_pressed = 0;
 
@@ -31,6 +32,14 @@ ledc_channel_config_t channel = {
     .hpoint             = 0
 };
 
+uart_config_t uart_config = {
+    .baud_rate          = 115200,
+    .data_bits          = UART_DATA_8_BITS,
+    .parity             = UART_PARITY_DISABLE,
+    .stop_bits          = UART_STOP_BITS_1,
+    .flow_ctrl          = UART_HW_FLOWCTRL_DISABLE
+};
+
 adc_oneshot_unit_handle_t adc;
 
 adc_oneshot_unit_init_cfg_t unit_cfg = {
@@ -49,6 +58,10 @@ void app_main(void)
 
     ESP_ERROR_CHECK(adc_oneshot_new_unit(&unit_cfg, &adc));
     ESP_ERROR_CHECK(adc_oneshot_config_channel(adc, ADC_CHANNEL_5, &chan_cfg));
+
+    ESP_ERROR_CHECK(uart_driver_install(UART_NUM_1, 1024, 0, 0, NULL, 0));
+    ESP_ERROR_CHECK(uart_param_config(UART_NUM_1, &uart_config));
+    ESP_ERROR_CHECK(uart_set_pin(UART_NUM_1, GPIO_NUM_4, GPIO_NUM_5, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
 
     // ___________ BLINKING LED ________________ //
     // gpio_reset_pin(10);
@@ -157,15 +170,25 @@ void app_main(void)
 
     // _____________ READING POTENTIOMETER ________________ //
 
-    while(1){
-        int raw;
-        ESP_ERROR_CHECK(adc_oneshot_read(adc, ADC_CHANNEL_5, &raw));
+    // while(1){
+    //     int raw;
+    //     ESP_ERROR_CHECK(adc_oneshot_read(adc, ADC_CHANNEL_5, &raw));
 
-        int duty = (raw * 8191) / 3300;
+    //     int duty = (raw * 8191) / 3300;
 
-        ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, duty);
-        ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
-        
-        vTaskDelay(pdMS_TO_TICKS(200));
-    }
+    //     ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, duty);
+    //     ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+
+    //     vTaskDelay(pdMS_TO_TICKS(200));
+    // }
+
+    // _____________ UART COMMUNICATION ________________ //
+    // const char * msg = "Hello world!\n";
+    // char buf[64];
+
+    // uart_write_bytes(UART_NUM_1, msg, strlen(msg));
+
+    // int n = uart_read_bytes(UART_NUM_1, buf, sizeof(buf) - 1, pdMS_TO_TICKS(100));
+
+    // printf("received %d bytes: %s", n, buf);
 }
